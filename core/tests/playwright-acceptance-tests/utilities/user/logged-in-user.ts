@@ -3204,6 +3204,10 @@ export class LoggedInUser extends BaseUser {
    */
   async sendFeedbackDetailReply(): Promise<void> {
     await this.clickOnElementWithSelector(feedbackDetailSendReplyButton);
+    // The "Reply sent" toast opens in the bottom-right corner, under the Send
+    // button, and stays open while the pointer is over it. Move the pointer
+    // away so the toast can close on its own.
+    await this.page.mouse.move(0, 0);
     showMessage('Sent the reply to the learner.');
   }
 }
