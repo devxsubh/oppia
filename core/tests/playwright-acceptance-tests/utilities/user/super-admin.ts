@@ -40,6 +40,26 @@ const languageSelectorBodySelector = '.e2e-test-language-selector-modal-body';
 const languageSelectorCloseButtonSelector =
   '.e2e-test-language-selector-close-button';
 
+// Platform parameters tab.
+const adminPagePlatformParametersTab =
+  testConstants.URLs.AdminPagePlatformParametersTab;
+const platformParametersTabContainerSelector =
+  'oppia-admin-platform-parameters-tab';
+const platformParameterSelector = '.e2e-test-platform-param';
+const platformParameterNameSelector = '.e2e-test-parameter-name';
+const editPlatformParameterButtonSelector = '.oppia-edit-param-button button';
+const platformParameterDefaultValueSelector = '.e2e-test-param-default-value';
+const platformParameterDefaultValueInputSelector =
+  '.e2e-test-platform-param-default-value-container .e2e-test-text-input';
+const addRuleToPlatformParameterButtonSelector =
+  '.e2e-test-parameter-add-rule-button';
+const platformParameterRuleSelector = '.oppia-rule-item';
+const platformParameterRuleHeaderSelector = '.oppia-rule-item-header';
+const addConditionToRuleButtonSelector = '.e2e-test-add-condition-button';
+const platformTypeConditionSelector = '.e2e-test-server-mode-selector';
+const platformParameterValueInputSelector = '.e2e-test-text-input';
+const savePlatformParameterButtonSelector = '.save-button-container button';
+
 const roleEditorInputField = 'input.e2e-test-username-for-role-editor';
 const roleEditorButtonSelector = 'button.e2e-test-role-edit-button';
 const addRoleButton = 'button.oppia-add-role-button';
@@ -234,6 +254,239 @@ export class SuperAdmin extends LoggedInUser {
     }
 
     throw new Error(`Topic "${topicName}" not found in the options`);
+  }
+
+  /**
+   * Navigates to the Admin Page Platform Parameters Tab.
+   */
+  async navigateToAdminPagePlatformParametersTab(): Promise<void> {
+    await this.goto(adminPagePlatformParametersTab);
+    await this.expectElementToBeVisible(platformParametersTabContainerSelector);
+  }
+
+  /**
+   * Finds the card of a platform parameter in the platform parameters tab.
+   * @param {string} parameterName - The name of the platform parameter.
+   */
+  private async getPlatformParameterCard(parameterName: string) {
+    await this.expectElementToBeVisible(platformParameterSelector);
+    const parameterCards = await this.page.$$(platformParameterSelector);
+    for (const parameterCard of parameterCards) {
+      const name = await parameterCard.$eval(
+        platformParameterNameSelector,
+        element => element.textContent?.trim()
+      );
+      if (name === parameterName) {
+        return parameterCard;
+      }
+    }
+    throw new Error(`Platform parameter "${parameterName}" not found.`);
+  }
+
+  /**
+   * Checks that a platform parameter has the given default value.
+   * @param {string} parameterName - The name of the platform parameter.
+   * @param {string} expectedValue - The expected default value.
+   */
+  async expectPlatformParameterToHaveDefaultValue(
+    parameterName: string,
+    expectedValue: string
+  ): Promise<void> {
+    const parameterCard = await this.getPlatformParameterCard(parameterName);
+    await this.expectTextContentToBe(
+      platformParameterDefaultValueSelector,
+      expectedValue,
+      parameterCard
+    );
+  }
+
+  /**
+   * Opens a platform parameter for editing and changes its default value.
+   * The change is not saved until savePlatformParameterChanges is called.
+   * @param {string} parameterName - The name of the platform parameter.
+   * @param {string} value - The new default value.
+   */
+  async changeDefaultValueOfPlatformParameter(
+    parameterName: string,
+    value: string
+  ): Promise<void> {
+    await this.navigateToAdminPagePlatformParametersTab();
+    const parameterCard = await this.getPlatformParameterCard(parameterName);
+    await this.clickOnElementWithSelector(
+      editPlatformParameterButtonSelector,
+      {},
+      parameterCard
+    );
+
+    const defaultValueInput = await this.getElementInParent(
+      platformParameterDefaultValueInputSelector,
+      parameterCard
+    );
+    await defaultValueInput.fill(value);
+    await this.expectElementValueToBe(defaultValueInput, value);
+  }
+
+  /**
+   * Opens a platform parameter for editing and adds a rule to it with a
+   * platform type condition. The rule is not saved until
+   * savePlatformParameterChanges is called.
+   * @param {string} parameterName - The name of the platform parameter.
+   * @param {string} platformType - The platform type to match, e.g. "Web".
+   * @param {string} valueWhenMatched - The value of the parameter when the
+   *     rule matches.
+   */
+  async addRuleToPlatformParameter(
+    parameterName: string,
+    platformType: string,
+    valueWhenMatched: string
+  ): Promise<void> {
+    const parameterCard = await this.getPlatformParameterCard(parameterName);
+    await this.clickOnElementWithSelector(
+      editPlatformParameterButtonSelector,
+      {},
+      parameterCard
+    );
+
+    const numberOfRules = (
+      await parameterCard.$$(platformParameterRuleSelector)
+    ).length;
+    await this.clickOnElementWithSelector(
+      addRuleToPlatformParameterButtonSelector,
+      {},
+      parameterCard
+    );
+    await this.page.waitForFunction(
+      ({
+        card,
+        selector,
+        count,
+      }: {
+        card: Element;
+        selector: string;
+        count: number;
+      }) => card.querySelectorAll(selector).length === count,
+      {
+        card: parameterCard,
+        selector: platformParameterRuleSelector,
+        count: numberOfRules + 1,
+      }
+    );
+    const rules = await parameterCard.$$(platformParameterRuleSelector);
+    const newRule = rules[rules.length - 1];
+
+    await this.clickOnElementWithSelector(
+      addConditionToRuleButtonSelector,
+      {},
+      newRule
+    );
+    const platformTypeDropdown = await this.getElementInParent(
+      platformTypeConditionSelector,
+      newRule
+    );
+    await platformTypeDropdown.selectOption(platformType);
+
+    const valueInput = await this.getElementInParent(
+      platformParameterValueInputSelector,
+      newRule
+    );
+    await valueInput.fill(valueWhenMatched);
+    await this.expectElementValueToBe(valueInput, valueWhenMatched);
+  }
+
+  /**
+   * Saves the pending changes to a platform parameter, and waits for the
+   * save to go through.
+   * @param {string} parameterName - The name of the platform parameter.
+   */
+  async savePlatformParameterChanges(parameterName: string): Promise<void> {
+    const parameterCard = await this.getPlatformParameterCard(parameterName);
+    const responsePromise = this.page.waitForResponse(
+      response =>
+        response.url().includes('/adminhandler') &&
+        response.request().method() === 'POST' &&
+        response.status() === 200
+    );
+    // Saving opens a prompt for the commit message, which the dialog handler
+    // in BaseUser accepts.
+    await this.clickOnElementWithSelector(
+      savePlatformParameterButtonSelector,
+      {},
+      parameterCard
+    );
+    await responsePromise;
+
+    await this.expectActionStatusMessageToBe('Saved successfully.');
+    await parameterCard.waitForSelector(
+      `${savePlatformParameterButtonSelector}[disabled]`,
+      {state: 'attached'}
+    );
+  }
+
+  /**
+   * Checks that a platform parameter has a rule with the given condition and
+   * value, as shown when the parameter is not being edited.
+   * @param {string} parameterName - The name of the platform parameter.
+   * @param {string} expectedCondition - The condition, e.g.
+   *     "Platform Type in [Web]".
+   * @param {string} expectedValue - The value when the rule matches.
+   */
+  async expectPlatformParameterToHaveRule(
+    parameterName: string,
+    expectedCondition: string,
+    expectedValue: string
+  ): Promise<void> {
+    await this.navigateToAdminPagePlatformParametersTab();
+    const parameterCard = await this.getPlatformParameterCard(parameterName);
+    await this.getElementInParent(
+      platformParameterRuleHeaderSelector,
+      parameterCard
+    );
+
+    const ruleHasConditionAndValue = ({
+      card,
+      selector,
+      condition,
+      value,
+    }: {
+      card: Element;
+      selector: string;
+      condition: string;
+      value: string;
+    }): boolean =>
+      Array.from(card.querySelectorAll(selector)).some(ruleHeader => {
+        const [conditionText, valueText] = Array.from(ruleHeader.children).map(
+          cell => cell.textContent?.trim()
+        );
+        return conditionText === condition && valueText === value;
+      });
+    try {
+      await this.page.waitForFunction(ruleHasConditionAndValue, {
+        card: parameterCard,
+        selector: platformParameterRuleHeaderSelector,
+        condition: expectedCondition,
+        value: expectedValue,
+      });
+    } catch (error) {
+      const actualRules = await parameterCard.$$eval(
+        platformParameterRuleHeaderSelector,
+        ruleHeaders =>
+          ruleHeaders.map(ruleHeader =>
+            Array.from(ruleHeader.children)
+              .map(cell => cell.textContent?.trim())
+              .join(' -> ')
+          )
+      );
+      throw new Error(
+        `Platform parameter "${parameterName}" has no rule ` +
+          `"${expectedCondition}" -> "${expectedValue}". ` +
+          `Rules found: ${JSON.stringify(actualRules)}.\n` +
+          `Original Error: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+    showMessage(
+      `Platform parameter "${parameterName}" has the rule ` +
+        `"${expectedCondition}" -> "${expectedValue}".`
+    );
   }
 
   /**

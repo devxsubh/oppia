@@ -1,4 +1,4 @@
-// Copyright 2025 The Oppia Authors. All Rights Reserved.
+// Copyright 2026 The Oppia Authors. All Rights Reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -19,19 +19,22 @@
  * SA.PP Edit platform parameter.
  */
 
+import {test} from '@playwright/test';
 import {UserFactory} from '../../utilities/common/user-factory';
 import {SuperAdmin} from '../../utilities/user/super-admin';
 
 const dummyPlatformParameter = 'dummy_parameter';
 
-describe('Super Admin', function () {
+test.describe.configure({mode: 'serial'});
+
+test.describe('Super Admin', function () {
   let superAdmin: SuperAdmin;
 
-  beforeAll(async function () {
-    superAdmin = await UserFactory.createNewSuperAdmin('superAdm');
+  test.beforeAll(async function ({browser}) {
+    superAdmin = await UserFactory.createNewSuperAdmin(browser);
   });
 
-  it('should be able to edit the default value of a platform parameter', async function () {
+  test('should be able to edit the default value of a platform parameter', async function () {
     await superAdmin.navigateToAdminPagePlatformParametersTab();
     await superAdmin.expectPlatformParameterToHaveDefaultValue(
       dummyPlatformParameter,
@@ -42,14 +45,14 @@ describe('Super Admin', function () {
       'test'
     );
     await superAdmin.savePlatformParameterChanges(dummyPlatformParameter);
-    await superAdmin.page.reload();
+    await superAdmin.reloadPage();
     await superAdmin.expectPlatformParameterToHaveDefaultValue(
       dummyPlatformParameter,
       'test'
     );
   });
 
-  it('should be able to edit rule for a platform parameter', async function () {
+  test('should be able to edit rule for a platform parameter', async function () {
     await superAdmin.addRuleToPlatformParameter(
       dummyPlatformParameter,
       'Web',
@@ -63,7 +66,7 @@ describe('Super Admin', function () {
     );
   });
 
-  afterAll(async function () {
+  test.afterAll(async function () {
     await UserFactory.closeAllBrowsers();
   });
 });
