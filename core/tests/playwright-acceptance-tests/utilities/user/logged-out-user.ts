@@ -503,6 +503,32 @@ const blogShareButtonSelector = '.share-blog-post-button';
 const blogSuggestedForYouSectionSelector = '.post-to-recommend-section';
 const blogSuggestedForYouHeadingSelector = '.post-to-recommend-section-heading';
 
+// Selectors for the feedback and report modals of the new lesson player.
+const lessonPlayerSidebarToggleButton = '.e2e-test-player-sidebar-toggle';
+const mobileLessonPlayerOptionsButton = '.e2e-test-mobile-open-options-button';
+const lessonFeedbackButtonSelector = '.e2e-test-lesson-feedback-button';
+const desktopLessonReportButtonSelector =
+  '.e2e-test-lesson-desktop-report-button';
+const mobileLessonReportButtonSelector =
+  '.e2e-test-lesson-mobile-report-button';
+const feedbackModalTitleSelector = '.e2e-test-modal-header';
+const feedbackModalBodySelector = '.e2e-test-modal-body';
+const feedbackModalTextarea = '.e2e-test-feedback-modal-textarea';
+const reportIssueChipSelectors: Record<string, string> = {
+  typo: '.e2e-test-report-issue-typo-chip',
+  'confusing or incorrect answer':
+    '.e2e-test-report-issue-confusing-or-incorrect-chip',
+  'broken layout': '.e2e-test-report-issue-broken-layout-chip',
+  other: '.e2e-test-report-issue-other-chip',
+};
+const feedbackScreenshotInputSelector = '.e2e-test-photo-upload-input';
+const feedbackScreenshotPreviewSelector =
+  '.e2e-test-feedback-screenshot-preview';
+const cancelFeedbackUploadButtonSelector =
+  '.e2e-test-cancel-feedback-upload-button';
+const technicalLogsCheckboxSelector = '.e2e-test-technical-logs';
+const technicalLogsLabelSelector = '.e2e-test-technical-logs-label';
+
 export class LoggedOutUser extends BaseUser {
   /**
    * Changes the language of the lesson.
@@ -5079,6 +5105,136 @@ export class LoggedOutUser extends BaseUser {
       `${buttonName} opened the ${expectedDestinationPageName} page.`
     );
     await newTab.close();
+  }
+
+  /**
+   * Opens the exploration with the given ID in the new lesson player.
+   * @param {string} explorationId - The ID of the exploration to play.
+   */
+  async playLesson(explorationId: string): Promise<void> {
+    await this.goto(`${baseUrl}/lesson/${explorationId}`);
+  }
+
+  /**
+   * Opens the options sidebar of the new lesson player. On mobile this is
+   * the menu button in the player header.
+   */
+  async toggleOptionsSidebar(): Promise<void> {
+    await this.clickOnElementWithSelector(
+      this.isViewportAtMobileWidth()
+        ? mobileLessonPlayerOptionsButton
+        : lessonPlayerSidebarToggleButton
+    );
+  }
+
+  /**
+   * Opens the "Send feedback" modal from the new lesson player sidebar.
+   * @param {boolean} isUserLoggedIn - Whether the learner is logged in. Logged
+   *     out learners see a different modal without a text area.
+   */
+  async clickLessonFeedbackButton(isUserLoggedIn: boolean): Promise<void> {
+    await this.clickOnElementWithSelector(lessonFeedbackButtonSelector);
+    await this.expectTextContentToBe(
+      feedbackModalTitleSelector,
+      isUserLoggedIn
+        ? 'Send Feedback to the Lessons Team'
+        : 'Want to chat with our Lessons Team?'
+    );
+    await this.expectElementToBeVisible(feedbackModalBodySelector);
+    if (isUserLoggedIn) {
+      await this.expectElementToBeVisible(feedbackModalTextarea);
+    }
+  }
+
+  /**
+   * Opens the "Report an Issue" modal from the new lesson player sidebar.
+   * The logged-out flow needs a captcha, which this helper does not handle.
+   */
+  async clickReportLessonButton(): Promise<void> {
+    await this.clickOnElementWithSelector(
+      this.isViewportAtMobileWidth()
+        ? mobileLessonReportButtonSelector
+        : desktopLessonReportButtonSelector
+    );
+    await this.expectTextContentToBe(
+      feedbackModalTitleSelector,
+      'Report an Issue'
+    );
+    await this.expectElementToBeVisible(feedbackModalBodySelector);
+    await this.expectElementToBeVisible(feedbackModalTextarea);
+  }
+
+  /**
+   * Selects an issue type chip in the "Report an Issue" modal.
+   * @param {string} chipName - One of 'typo', 'confusing or incorrect
+   *     answer', 'broken layout' or 'other'.
+   */
+  async selectReportIssueChip(chipName: string): Promise<void> {
+    const chipSelector = reportIssueChipSelectors[chipName];
+    if (!chipSelector) {
+      throw new Error(`Invalid report issue chip name: ${chipName}`);
+    }
+    await this.clickOnElementWithSelector(chipSelector);
+    await expect(this.page.locator(chipSelector)).toHaveClass(/selected/);
+  }
+
+  /**
+   * Types the given text in the text area of the feedback or report modal.
+   * @param {string} feedback - The text to type.
+   */
+  async submitFeedbackInTextArea(feedback: string): Promise<void> {
+    await this.clickOnElementWithSelector(feedbackModalTextarea);
+    await this.typeInInputField(feedbackModalTextarea, feedback);
+    await expect(this.page.locator(feedbackModalTextarea)).toHaveValue(
+      feedback
+    );
+  }
+
+  /**
+   * Attaches a screenshot to the report in the "Report an Issue" modal.
+   * @param {string} picturePath - The path of the image to attach.
+   */
+  async addFeedbackScreenshot(picturePath: string): Promise<void> {
+    await this.page
+      .locator(feedbackScreenshotInputSelector)
+      .setInputFiles(picturePath);
+  }
+
+  /**
+   * Checks whether the screenshot preview (and its remove button) is shown
+   * in the "Report an Issue" modal.
+   * @param {boolean} shouldBePresent - Whether the preview should be shown.
+   */
+  async expectFeedbackScreenshotPreviewToBePresent(
+    shouldBePresent: boolean
+  ): Promise<void> {
+    await this.expectElementToBeVisible(
+      feedbackScreenshotPreviewSelector,
+      shouldBePresent
+    );
+    if (shouldBePresent) {
+      await this.expectElementToBeVisible(cancelFeedbackUploadButtonSelector);
+    }
+  }
+
+  /**
+   * Checks whether the "Include technical error logs" checkbox is shown in
+   * the feedback or report modal.
+   * @param {boolean} shouldBePresent - Whether the checkbox should be shown.
+   */
+  async expectIncludeTechnicalLogToBePresent(
+    shouldBePresent: boolean
+  ): Promise<void> {
+    await this.expectElementToBeVisible(
+      technicalLogsCheckboxSelector,
+      shouldBePresent
+    );
+    if (shouldBePresent) {
+      await this.expectTextContentToBe(
+        technicalLogsLabelSelector,
+        'Include technical error logs to help the team fix this faster (highly recommended).'
+      );
+    }
   }
 }
 
