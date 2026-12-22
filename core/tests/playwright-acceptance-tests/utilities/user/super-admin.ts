@@ -265,7 +265,8 @@ export class SuperAdmin extends LoggedInUser {
   }
 
   /**
-   * Finds the card of a platform parameter in the platform parameters tab.
+   * Finds the card of a platform parameter in the platform parameters tab
+   * and scrolls it into view.
    * @param {string} parameterName - The name of the platform parameter.
    */
   private async getPlatformParameterCard(parameterName: string) {
@@ -277,6 +278,7 @@ export class SuperAdmin extends LoggedInUser {
         element => element.textContent?.trim()
       );
       if (name === parameterName) {
+        await parameterCard.scrollIntoViewIfNeeded();
         return parameterCard;
       }
     }
