@@ -98,7 +98,7 @@ class FeatureFlagConfigModelValidationJobTests(job_test_utils.JobTestBase):
         self.assert_job_output_is(
             [
                 job_run_result.JobRunResult.as_stderr(
-                    'InvalidFeatureFlagIdError: %s'
+                    'InvalidFeatureFlagIdError (1):\n%s'
                     % (
                         config_validation_errors.InvalidFeatureFlagIdError(
                             model
@@ -127,7 +127,7 @@ class FeatureFlagConfigModelValidationJobTests(job_test_utils.JobTestBase):
         self.assert_job_output_is(
             [
                 job_run_result.JobRunResult.as_stderr(
-                    'ModelRelationshipError: %s' % expected_error.stderr
+                    'ModelRelationshipError (1):\n%s' % expected_error.stderr
                 )
             ]
         )
@@ -162,7 +162,8 @@ class FeatureFlagConfigModelValidationJobTests(job_test_utils.JobTestBase):
         self.assert_job_output_is(
             [
                 job_run_result.JobRunResult.as_stderr(
-                    'ModelDomainObjectValidateError: %s' % expected_error.stderr
+                    'ModelDomainObjectValidateError (1):\n%s'
+                    % expected_error.stderr
                 )
             ]
         )
@@ -177,7 +178,7 @@ class FeatureFlagConfigModelValidationJobTests(job_test_utils.JobTestBase):
         self.assert_job_output_is(
             [
                 job_run_result.JobRunResult.as_stderr(
-                    'InconsistentTimestampsError: %s'
+                    'InconsistentTimestampsError (1):\n%s'
                     % (
                         base_validation_errors.InconsistentTimestampsError(
                             model

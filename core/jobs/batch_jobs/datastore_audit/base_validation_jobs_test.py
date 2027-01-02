@@ -37,19 +37,20 @@ if MYPY:  # pragma: no cover
 
 
 def grouped_errors(
-    error_type: str, messages: List[str]
+    header: str, messages: List[str]
 ) -> job_run_result.JobRunResult:
     """Returns the job output expected for the given errors of one type.
 
     Args:
-        error_type: str. The name of the error class.
+        header: str. The header line, with the name of the error class and the
+            number of errors.
         messages: list(str). The stderr of each error, in sorted order.
 
     Returns:
         JobRunResult. The expected job output for these errors.
     """
     return job_run_result.JobRunResult.as_stderr(
-        '%s: %s' % (error_type, '\n'.join(messages))
+        '%s\n%s' % (header, '\n'.join(messages))
     )
 
 
@@ -183,7 +184,7 @@ class BaseValidationJobTests(job_test_utils.JobTestBase):
         self.assert_job_output_is(
             [
                 grouped_errors(
-                    'InconsistentTimestampsError',
+                    'InconsistentTimestampsError (1):',
                     [
                         base_validation_errors.InconsistentTimestampsError(
                             model
@@ -203,7 +204,7 @@ class BaseValidationJobTests(job_test_utils.JobTestBase):
         self.assert_job_output_is(
             [
                 grouped_errors(
-                    'BaseValidationError',
+                    'BaseValidationError (1):',
                     [
                         base_validation_errors.BaseValidationError(
                             'Mock validation error message', model
@@ -237,7 +238,7 @@ class BaseValidationJobTests(job_test_utils.JobTestBase):
             self.assert_job_output_is(
                 [
                     grouped_errors(
-                        'BaseValidationError',
+                        'BaseValidationError (3, showing first 2):',
                         [
                             base_validation_errors.BaseValidationError(
                                 'Mock validation error message', model1
@@ -264,7 +265,7 @@ class BaseValidationJobTests(job_test_utils.JobTestBase):
         self.assertEqual(result.stdout, '')
         self.assertEqual(
             result.stderr,
-            'BaseValidationError: %s'
+            'BaseValidationError (1):\n%s'
             % (
                 base_validation_errors.BaseValidationError(
                     'Mock validation error message', model
@@ -282,7 +283,8 @@ class BaseValidationJobTests(job_test_utils.JobTestBase):
         self.assert_job_output_is(
             [
                 job_run_result.JobRunResult.as_stdout(
-                    'JobRunResult: Mock info message for mock_info_1\n'
+                    'JobRunResult (2):\n'
+                    'Mock info message for mock_info_1\n'
                     'Mock info message for mock_info_2'
                 )
             ]

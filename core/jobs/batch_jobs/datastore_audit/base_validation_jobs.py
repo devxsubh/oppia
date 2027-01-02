@@ -76,8 +76,9 @@ def _to_job_run_result(
             results of that type.
 
     Returns:
-        JobRunResult. A result whose text is the result type followed by the
-        first ERROR_TRUNCATION_LIMIT messages, sorted, one per line. It is
+        JobRunResult. A result whose text is a header line with the result type
+        and the total number of results of that type, followed by the first
+        ERROR_TRUNCATION_LIMIT messages, sorted, one per line. It is
         written to stderr if any of the results has a stderr, and to stdout
         otherwise, so that results a job reports as information keep their
         messages.
@@ -87,7 +88,10 @@ def _to_job_run_result(
     messages = sorted(result.stderr or result.stdout for result in results)[
         :ERROR_TRUNCATION_LIMIT
     ]
-    output = '%s: %s' % (result_type, '\n'.join(messages))
+    count = str(len(results))
+    if len(messages) < len(results):
+        count += ', showing first %d' % len(messages)
+    output = '%s (%s):\n%s' % (result_type, count, '\n'.join(messages))
     if any(result.stderr for result in results):
         return job_run_result.JobRunResult.as_stderr(output)
     return job_run_result.JobRunResult.as_stdout(output)
@@ -102,8 +106,9 @@ class BaseValidationJob(base_jobs.JobBase):
         """Runs the validation job.
 
         Returns:
-            PCollection. One JobRunResult per error type, whose stderr names
-            the error type followed by its (truncated) error messages.
+            PCollection. One JobRunResult per error type, whose stderr has a
+            header line with the error type and its total number of errors,
+            followed by the (truncated) error messages.
         """
         all_models = self.pipeline | 'Get all models' >> (
             ndb_io.GetModels(datastore_services.query_everything())
